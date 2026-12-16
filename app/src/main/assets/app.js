@@ -31,7 +31,7 @@ function index(){
   high=open.filter(c=>c.level===1)
 }
 function save(next){
-  try{localStorage.setItem('snapshot',JSON.stringify(next))}
+  try{localStorage.setItem(next.live?'monitor':'snapshot',JSON.stringify(next))}
   catch{message('Storage full','Try a smaller file. Your previous snapshot is unchanged.');return false}
   data=next
   index()
@@ -62,7 +62,7 @@ function home(){
   const count=high.length
   return `<h1>Command centre</h1><section class="hero">${radar()}<label>High severity</label><b>${count}</b>Unresolved incidents</section>
   <div class="stats">${[data.events.length,cases.length,hosts.size].map((n,i)=>button(n+'<small>'+['Alerts','Incidents','Devices'][i]+'</small>',i===2?'page:2':'page:1','')).join('')}</div>
-  <small>${data.demo?'Synthetic demo':'Offline snapshot'} · Latest event ${stamp(data.events[0].time)}</small>
+  <small>${data.demo?'Synthetic demo':data.live?'Monitor':'Offline snapshot'} · Latest event ${stamp(data.events[0].time)}</small>
   <div class="grid">${button("Network map","map")}${button("Analytics","charts")}</div><div class="row"><h2>Review queue</h2>${button('View all →','page:1','active')}</div>
   ${open.slice().sort((a,b)=>a.level-b.level).slice(0,4).map(card).join('')||'<p>All incidents reviewed.</p>'}
   ${button('Import EVE JSON','import')}`
@@ -72,10 +72,10 @@ function render(){
   dlg.close()
   page=Number(location.hash.slice(1))||0
   if(!pages[page])page=0
-  $('#source').textContent=data.demo?'● DEMO ▾':'● IMPORT ▾'
+  $('#source').textContent=data.live?'● MONITOR ▾':data.demo?'● DEMO ▾':'● IMPORT ▾'
   $('nav').innerHTML=pages.map((s,i)=>button(`<svg viewBox="0 0 24 24"><path d="${icons[i]}"/></svg>${s}`,'page:'+i,i===page?'active':'')).join('')
   $('main').innerHTML=page===4?toolsPage():!page?home():`<h1>${pages[page]}</h1>`+(page===3?
-    '<p>Local review history for this snapshot</p>'+ (data.log.slice(0,limit).map(l=>`<article><small>${stamp(l.time)} · #${l.id+1}</small>${esc(cases[l.id].name)} · ${l.status}<small>${esc(l.note)}</small></article>`).join('')||'<p>No reviews yet.</p>')+(data.log.length>limit?button('Load more','more'):''):
+    '<p>Local review history for this snapshot</p>'+ (data.log.slice(0,limit).map(l=>`<article><small>${stamp(l.time)} · #${l.id+1}</small>${esc(l.name||cases[l.id]?.name||'Archived')} · ${l.status}<small>${esc(l.note)}</small></article>`).join('')||'<p>No reviews yet.</p>')+(data.log.length>limit?button('Load more','more'):''):
     '<input type="search" aria-label="Search" placeholder="Search by address or signature" value="'+esc(query)+'"><div id="list"></div>')
   if(page===1||page===2){
     $('input[type=search]').oninput=e=>{query=e.target.value;limit=30;list()}
@@ -90,7 +90,7 @@ function list(){
     (items.slice(0,limit).map(x=>page===1?card(x):button('<div>'+esc(data.alias?.[x[0]]||'')+' '+x[0]+'<small>'+x[1].length+' incidents · '+stamp(x[1][0].time)+'</small></div>','host:'+x[0],'card')).join('')||'<p>No matches.</p>')+(items.length>limit?button('Load more','more'):'')
 }
 let pending
-$('#source').onclick=()=>modal('Data source',`<p>${data.demo?'Synthetic demo':'Imported snapshot'} · Offline only</p><p>Import a Suricata eve.json file up to 8 MiB. Only the first 2,000 valid alerts are kept. Replacing a snapshot clears its reviews.</p>${button('Choose file','import','btn primary')}${button('Clear data and reset demo','reset')}`)
+$('#source').onclick=()=>data.live?livePanel():modal('Data source',`<p>${data.demo?'Synthetic demo':'Imported snapshot'} · Offline only</p><p>Import a Suricata eve.json file up to 8 MiB. Only the first 2,000 valid alerts are kept. Replacing a snapshot clears its reviews.</p>${button('Choose file','import','btn primary')}${button('Clear data and reset demo','reset')}`)
 function review(id){
   const c=cases[id]
   modal(c.name,`<label>#${c.id+1} · ${levels[c.level]} · ${c.status}</label>
@@ -98,6 +98,7 @@ function review(id){
   <details><summary>${c.items.length} alert${c.items.length===1?"":"s"} · 5 minute window</summary>${c.items.map(e=>`<small>${stamp(e.time)} · ${esc(e.proto)} / ${e.port||'—'} · ${levels[e.level]}</small>`).join('')}</details>
   <p>${esc(data.alias?.[c.src]||c.src)} → ${esc(data.alias?.[c.dst]||c.dst)}</p>
   ${button(data.pins?.[id]?'★ Unpin incident':'☆ Pin incident','pin:'+id,'btn pin')}
+  ${button('Response preview','preview:'+id)}
   <textarea maxlength="320" placeholder="Analyst notes" aria-label="Analyst notes">${esc(data.review[id]?.note||'')}</textarea>
   ${['Open','Reviewing','Resolved'].map((s,i)=>button(s===c.status?'Save notes':['Reopen','Start review','Resolve'][i],'save:'+id+','+i,s==='Resolved'?'btn primary':'btn')).join('')}`)
 }
@@ -113,19 +114,19 @@ document.addEventListener('click',e=>{
     case 'more':limit+=30;page===3?render():list();break
     case 'host':{
       const cs=hosts.get(arg)
-      modal(arg,'<input id="alias" aria-label="Device name" maxlength="50" placeholder="Device name" value="'+esc(data.alias?.[arg]||'')+'">'+button('Save device name','alias:'+arg)+'<p>Recent connections · up to 30 incidents</p>'+cs.slice(0,30).map(card).join('')+button('All related incidents','related:'+arg))
+      modal(arg,zonePicker(arg)+'<input id="alias" aria-label="Device name" maxlength="50" placeholder="Device name" value="'+esc(data.alias?.[arg]||'')+'">'+button('Save device name','alias:'+arg)+'<p>Recent connections · up to 30 incidents</p>'+cs.slice(0,30).map(card).join('')+button('All related incidents','related:'+arg))
       break
     }
     case 'related':query=arg;filter=0;limit=30;history.pushState(null,'','#1');render();scrollTo(0,0);break
     case 'save':{
       const [id,i]=arg.split(',').map(Number)
-      const entry={id,time:Date.now(),note:$('textarea').value,status:['Open','Reviewing','Resolved'][i]}
+      const entry={id,name:cases[id].name,time:Date.now(),note:$('textarea').value,status:['Open','Reviewing','Resolved'][i]}
       if(save({...data,review:{...data.review,[id]:entry},log:[entry,...data.log]}))render()
       break
     }
     case 'import':dlg.close();$('#file').click();break
     case 'reset':pending=demo();modal('Reset to demo?', '<p>This replaces local alerts and reviews.</p>'+button('Reset','replace'));break
-    case 'replace':if(save(pending)){pending=null;history.replaceState(null,'','#0');navigate()}break
+    case 'replace':if(pending&&save(pending)){stopLive(false);localStorage.removeItem('monitor');pending=null;history.replaceState(null,'','#0');navigate()}break
   }
 })
 $('#file').onchange=e=>{

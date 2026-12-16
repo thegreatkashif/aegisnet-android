@@ -59,3 +59,7 @@ select{font:inherit;border-radius:10px;background:#21212d;border:none;padding:12
 body.compact .card{padding:9px;margin-bottom:5px}
 body.compact .card small{margin:1px}
 body.dim{--red:#ff7891;background:black}
+#health{width:100%;background:#102522;color:#8ef2db;font:600 12px system-ui;padding:9px 14px;text-align:left;position:sticky;top:0;z-index:1}
+#health.warn{background:#341822;color:#ffacbd}
+#health[hidden]{display:none}
+#zone{margin-top:8px}

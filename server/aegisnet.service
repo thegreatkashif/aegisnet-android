@@ -1,0 +1,23 @@
+[Unit]
+Description=AegisNet read-only alert monitor
+After=network.target
+
+[Service]
+Type=simple
+User=aegisnet
+Group=aegisnet
+WorkingDirectory=/opt/aegisnet
+EnvironmentFile=/etc/aegisnet/monitor.env
+ExecStart=/usr/bin/python3 -B /opt/aegisnet/server/feed.py
+StateDirectory=aegisnet
+UMask=0077
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

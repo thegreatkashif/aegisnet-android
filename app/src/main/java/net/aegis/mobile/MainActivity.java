@@ -24,6 +24,7 @@ public final class MainActivity extends Activity {
         });
         setContentView(view);
         WebSettings settings = view.getSettings();
+        settings.setUserAgentString(settings.getUserAgentString() + " AegisNetNative/3");
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
@@ -34,7 +35,7 @@ public final class MainActivity extends Activity {
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView w, WebResourceRequest r) {
                 String url = r.getUrl().toString();
-                for (String file : new String[]{"index.html","app.js","model.js","style.css","tools.js"}) {
+                for (String file : new String[]{"index.html","app.js","model.js","style.css","tools.js","live.js"}) {
                     if (url.equals(ROOT + file)) {
                         String type = file.endsWith("js") ? "application/javascript" :
                                 file.endsWith("css") ? "text/css" : "text/html";
@@ -42,12 +43,22 @@ public final class MainActivity extends Activity {
                         catch (IOException ignored) { break; }
                     }
                 }
-                Uri target = r.getUrl();
-                if (!r.isForMainFrame() && "https".equals(target.getScheme())
-                        && "/snapshot".equals(target.getEncodedPath())
-                        && target.getQuery() == null && target.getUserInfo() == null
-                        && ("GET".equals(r.getMethod()) || "OPTIONS".equals(r.getMethod()))) {
-                    return null;
+                if (url.equals(ROOT + "relay") && "GET".equals(r.getMethod()) && !r.isForMainFrame()) {
+                    java.util.Map<String,String> headers = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+                    headers.putAll(r.getRequestHeaders());
+                    try {
+                        FeedClient result = new FeedClient(headers.get("X-Feed-Url"),
+                                headers.get("X-Feed-Auth"), headers.get("X-Aegis-Version"));
+                        java.util.Map<String,String> response = new java.util.HashMap<>();
+                        response.put("Content-Length", Integer.toString(result.body.length));
+                        response.put("Cache-Control", "no-store");
+                        return new WebResourceResponse("application/octet-stream", null, result.status,
+                                result.status == 200 ? "OK" : "Feed unavailable", response,
+                                new ByteArrayInputStream(result.body));
+                    } catch (Exception failure) {
+                        return new WebResourceResponse("text/plain", "UTF-8", 502, "Feed unavailable",
+                                null, new ByteArrayInputStream(new byte[0]));
+                    }
                 }
                 return new WebResourceResponse("text/plain","UTF-8",null);
             }

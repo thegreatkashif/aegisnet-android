@@ -1,13 +1,13 @@
 'use strict'
 function toolsPage(){
-  return `<h1>Tools</h1><div class="hero"><label>${data.demo?'Demo':'Local snapshot'}</label><h2>${data.events.length} alerts · ${hosts.size} addresses</h2>
+  return `<h1>Tools</h1><div class="hero"><label>${data.demo?'Demo':data.live?'Monitor':'Local snapshot'}</label><h2>${data.events.length} alerts · ${hosts.size} addresses</h2>
   <small>Latest event · ${new Date(data.events[0].time).toLocaleString()}</small>
   <small>${data.demo?'Synthetic data': 'Imported '+(data.imported?new Date(data.imported).toLocaleString():'previously')}</small></div>
   <h2>Investigate</h2><div class="grid">${button('Network map','map')}${button('Analytics','charts')}${button('Pinned','pinned')}${button('Report','report')}</div>
-  <h2>Data sources</h2>${button('Import EVE JSON','import','btn primary')}${button('Fetch HTTPS snapshot','feed')}
-  <p>Snapshot mode · No background monitoring. Your notes, pins and device names belong to this snapshot.</p>
+  <h2>Data sources</h2>${button(session?'Monitor controls':'Live monitoring','live','btn primary')}${button('Import EVE JSON','import','btn primary')}${button('Fetch HTTPS snapshot','feed')}
+  <p>Live updates run while the app is open. The backend keeps collecting when you leave.</p>
   <h2>Display</h2>${['compact','dim'].map((k,i)=>button(['Compact cards','Black background'][i]+' · '+(document.body.classList.contains(k)?'On':'Off'),'toggle:'+k)).join('')}
-  ${button('Clear data and reset demo','reset')}<small>AegisNet Android · 0.2</small>`
+  ${button('Clear data and reset demo','reset')}<small>AegisNet Android · 0.3</small>`
 }
 function network(){
   const nodes=[...hosts].sort((a,b)=>b[1].length-a[1].length).slice(0,10)
@@ -23,7 +23,7 @@ function network(){
   <svg viewBox="0 0 300 300" class="map">${[...edges].join('')}${nodes.map(([ip],i)=>{
     const [x,y]=point(i)
     return `<g data-act="host:${ip}"><circle cx="${x}" cy="${y}" r="22"/><text x="${x}" y="${y+4}">${i+1}</text></g>`
-  }).join('')}</svg>${nodes.map(([ip,cs],i)=>button('<div>'+(i+1)+' · '+esc(data.alias?.[ip]||ip)+'<small>'+ip+' · '+cs.length+' incidents</small></div>','host:'+ip,'card')).join('')}`)
+  }).join('')}</svg>${nodes.map(([ip,cs],i)=>button('<div>'+(i+1)+' · '+esc(data.alias?.[ip]||ip)+' · '+esc(data.zones?.[ip]||'Unassigned')+'<small>'+ip+' · '+cs.length+' incidents</small></div>','host:'+ip,'card')).join('')}`)
 }
 function charts(){
   const bins=Array(12).fill(0),counts=new Map()
@@ -40,7 +40,7 @@ function charts(){
   <h2>Review progress</h2><p>${cases.length-open.length} resolved · ${open.length} unresolved · ${high.length} high priority</p>`)
 }
 function report(){
-  const summary=['AEGISNET / '+(data.demo?'DEMO':'SNAPSHOT'),new Date().toISOString(),
+  const summary=['AEGISNET / '+(data.demo?'DEMO':data.sample?'SAMPLE':data.live?'MONITOR':'SNAPSHOT'),new Date().toISOString(),
     data.events.length+' alerts · '+hosts.size+' addresses · '+cases.length+' incidents',
     open.length+' unresolved · '+high.length+' high severity unresolved',
     'Latest event '+new Date(data.events[0].time).toISOString(),
@@ -62,7 +62,7 @@ async function fetchSnapshot(){
   $('#result').textContent='Fetching…'
   $('#get').disabled=true
   try{
-    const res=await fetch(url,{headers:{Authorization:'Bearer '+token},cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:ctrl.signal})
+    const res=await feedRequest(url,{headers:{Authorization:'Bearer '+token},cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:ctrl.signal})
     if(!res.ok)throw Error()
     const reader=res.body.getReader(),chunks=[]
     let total=0
@@ -102,7 +102,7 @@ document.addEventListener('click',async e=>{
     case 'get':fetchSnapshot();break
     case 'pinned':filter=7;query='';limit=30;history.pushState(null,'','#1');render();scrollTo(0,0);break
     case 'toggle':localStorage.setItem(arg,String(document.body.classList.toggle(arg)));render();break
-    case 'alias':if(save({...data,alias:{...data.alias,[arg]:$('#alias').value.trim()}}))render();break
+    case 'alias':if(save({...data,zones:{...data.zones,[arg]:$('#zone').value},alias:{...data.alias,[arg]:$('#alias').value.trim()}}))render();break
     case 'pin':{
       if(save({...data,pins:{...data.pins,[arg]:!data.pins?.[arg]}})){
         e.target.textContent=data.pins[arg]?'★ Unpin incident':'☆ Pin incident'
@@ -113,5 +113,4 @@ document.addEventListener('click',async e=>{
   }
 })
 for(const key of ['compact','dim'])document.body.classList.toggle(key,localStorage.getItem(key)==='true')
-index()
-render()
+

@@ -17,7 +17,7 @@ class FeedTest(unittest.TestCase):
                             "-addext", "subjectAltName=IP:127.0.0.1"], check=True, stderr=subprocess.DEVNULL)
             Path(source).write_bytes(b'{"event_type":"test"}')
             env = dict(os.environ, AEGIS_KEY=key, AEGIS_CERT=cert, AEGIS_FILE=source,
-                       AEGIS_TOKEN="a"*32, AEGIS_BIND="127.0.0.1", AEGIS_PORT="18443")
+                       AEGIS_SNAPSHOT="1", AEGIS_TOKEN="a"*32, AEGIS_BIND="127.0.0.1", AEGIS_PORT="18443")
             proc = subprocess.Popen(["python3", "server/feed.py"], env=env)
             try:
                 context = ssl.create_default_context(cafile=cert)
