@@ -44,3 +44,18 @@ dialog h2{margin:0}
 .chips .active{background:#3c1725}
 article{padding:14px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere;white-space:pre-wrap}
 code{font-size:12px;color:#dbdbe6;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.grid button{margin:0;font-size:14px}
+.map{width:100%;background:radial-gradient(#291421,#101017);border-radius:16px}
+.map line{stroke:#c4516b;stroke-width:1.4}
+.map circle{stroke:#ff6481;fill:#281420}
+.map text{font:12px monospace;fill:white;text-anchor:middle}
+.bars{display:flex;height:70px;gap:4px;align-items:end;margin-top:15px}
+.bars svg{flex:1;height:100%}
+.bars rect{fill:#fa4967}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+select{font:inherit;border-radius:10px;background:#21212d;border:none;padding:12px;width:100%;margin-bottom:12px}
+.pin{color:#ffc172}
+body.compact .card{padding:9px;margin-bottom:5px}
+body.compact .card small{margin:1px}
+body.dim{--red:#ff7891;background:black}

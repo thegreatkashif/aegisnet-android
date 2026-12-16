@@ -6,3 +6,10 @@ local.properties
 *.keystore
 eve.json*
 *.apk
+
+*.pem
+*.key
+.env*
+__pycache__\/
+node_modules/
+*.ndjson

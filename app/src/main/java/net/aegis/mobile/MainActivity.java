@@ -34,13 +34,20 @@ public final class MainActivity extends Activity {
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView w, WebResourceRequest r) {
                 String url = r.getUrl().toString();
-                for (String file : new String[]{"index.html","app.js","model.js","style.css"}) {
+                for (String file : new String[]{"index.html","app.js","model.js","style.css","tools.js"}) {
                     if (url.equals(ROOT + file)) {
                         String type = file.endsWith("js") ? "application/javascript" :
                                 file.endsWith("css") ? "text/css" : "text/html";
                         try { return new WebResourceResponse(type,"UTF-8",getAssets().open(file)); }
                         catch (IOException ignored) { break; }
                     }
+                }
+                Uri target = r.getUrl();
+                if (!r.isForMainFrame() && "https".equals(target.getScheme())
+                        && "/snapshot".equals(target.getEncodedPath())
+                        && target.getQuery() == null && target.getUserInfo() == null
+                        && ("GET".equals(r.getMethod()) || "OPTIONS".equals(r.getMethod()))) {
+                    return null;
                 }
                 return new WebResourceResponse("text/plain","UTF-8",null);
             }
